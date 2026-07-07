@@ -1,0 +1,111 @@
+-- Wait for the first room change
+game.ReplicatedStorage.GameData.LatestRoom.Changed:Wait()
+
+-- Set up a universal function to fetch and cache assets (audio & images) from GitHub
+local function FetchCustomAsset(url, filename, extension)
+    local fullFileName = filename .. extension
+    writefile(fullFileName, game:HttpGet(url))
+    return (getcustomasset or getsynasset)(fullFileName)
+end
+
+-- Updated function to handle playing downloaded sounds with a distinct deep pitch setting
+local function PlayCustomSound(soundLink, volume, playbackSpeed, soundName, filename, pitchOctave)
+    local sound = Instance.new("Sound")
+    sound.SoundId = FetchCustomAsset(soundLink, filename, ".mp3")
+    sound.Parent = workspace
+    sound.Volume = volume
+    sound.PlaybackSpeed = playbackSpeed
+    sound.Name = soundName
+    
+    -- If a pitch adjustment is requested, apply it without slowing the song down
+    if pitchOctave then
+        local pitchShift = Instance.new("PitchShiftSoundEffect")
+        pitchShift.Octave = pitchOctave
+        pitchShift.Parent = sound
+    end
+    
+    sound:Play()
+    return sound
+end
+
+local player = game.Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local mainUI = playerGui:WaitForChild("MainUI")
+local caption = mainUI.MainFrame.Caption
+local mainGameUI = require(mainUI.Initiator.Main_Game)
+local TweenService = game:GetService("TweenService")
+
+-- ============================================================================
+-- SEQUENCE 1: INITIAL INTRO SYNC (Sound, Image, Camera Shake, Captions)
+-- ============================================================================
+
+-- 1. Play Intro Sound (Normal speed 1.0, but pitch lowered to 0.85 so it sounds deep but not slow)
+PlayCustomSound("https://raw.githubusercontent.com/thelostw3r/ScriptsForMyModes/main/FragmentedHotel.mp3", 2, 1.0, "HardcoreIntro", "HardcoreIntroSound", 0.85)
+
+-- 2. First Camera Shake
+local CameraShaker = require(game.ReplicatedStorage.CameraShaker)
+local camera = game.Workspace.CurrentCamera
+local camShake = CameraShaker.new(Enum.RenderPriority.Camera.Value, function(shakeCf)
+    camera.CFrame = camera.CFrame * shakeCf
+end)
+camShake:Start()
+camShake:ShakeOnce(20, 5, 5, 3, 2, 1)
+
+-- 3. Display Main Captions Immediately
+caption.TextColor3 = Color3.fromRGB(255, 3, 125)
+mainGameUI.caption("Welcome to Fragments..", true)
+
+-- 4. GUI Setup and Custom Image Overlay (Appears instantly alongside everything else)
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "RandomImageGui"
+screenGui.Parent = playerGui
+screenGui.IgnoreGuiInset = true
+
+local red = Instance.new("ImageLabel")
+red.Name = "Hardcore"
+red.Size = UDim2.new(1, 70, 1, 30)
+red.BackgroundTransparency = 1
+red.Image = "rbxassetid://100571745024766"
+red.ImageTransparency = 0
+red.Parent = screenGui
+
+-- 5. Establish Initial Environment Lighting
+game.Lighting.MainColorCorrection.TintColor = Color3.fromRGB(0, 0, 0)
+game.Lighting.MainColorCorrection.Contrast = 0.01
+TweenService:Create(game.Lighting.MainColorCorrection, TweenInfo.new(5), {Contrast = 0}):Play()
+
+-- Wait for the image presentation period to complete
+task.wait(4)
+
+-- ============================================================================
+-- SEQUENCE 2: TRANSITION & SECOND CAPTION
+-- ============================================================================
+
+-- Fade out Intro Image & Reset Lighting
+TweenService:Create(red, TweenInfo.new(5), {ImageTransparency = 1}):Play()
+TweenService:Create(game.Lighting.MainColorCorrection, TweenInfo.new(2.5), {TintColor = Color3.fromRGB(255, 255, 255)}):Play()
+
+-- Second Camera Shake
+camShake:ShakeOnce(5, 5, 3, 2, 1, 1)
+
+task.wait(3) -- Sync up with the remainder of the first 7-second sequence block
+
+-- Display System Chat and Second Caption Sequence
+game:GetService("TextChatService").TextChannels.RBXGeneral:DisplaySystemMessage("<font color='#ff0083'>Are you ready?</font>")
+caption.TextColor3 = Color3.fromRGB(255, 3, 125)
+mainGameUI.caption("You can't survive the chaos", true)
+
+task.wait(5)
+
+-- ============================================================================
+-- SEQUENCE 3: GAMEPLAY TRANSITION (Next Room Change)
+-- ============================================================================
+
+-- Wait for the next room change
+game.ReplicatedStorage.GameData.LatestRoom.Changed:Wait()
+
+-- Play Horror Ambient Sound
+PlayCustomSound("https://github.com/ChronoAcceleration/Comet-Development/blob/main/Doors/Assets/Horror/CourtyardEntry.mp3?raw=true", 1.5, 0.9, "Horror", "HorrorCourtyardSound")
+
+-- Send out UI Warning Prompt
+mainGameUI.remind("This mode contains sudden jumpscares", true)
